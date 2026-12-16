@@ -1,0 +1,49 @@
+name: Dependabot auto-merge
+
+# Turns on GitHub's auto-merge for Dependabot's pull requests that stay inside
+# a major version, so a patch or a security fix lands once the required `build`
+# check passes rather than once someone gets round to pressing the button.
+#
+# This decides nothing about whether the update is safe. `build` does: format,
+# lint, typecheck, the main suite (the design snapshot says whether a dependency
+# moved a rocket) and the visual suite. Auto-merge waits for it and only it,
+# which is why `build` waits on `visual`.
+#
+# A major version still waits for a person. Dependabot groups the week's npm
+# updates into one pull request and `update-type` is the largest of them, so a
+# group holding one major bump waits as a whole, as #507 would have with
+# puppeteer 25 to 26 in it.
+#
+# Needs "Allow auto-merge" on in the repository's settings. Without it the
+# merge step fails, which shows as a red check on the pull request rather than
+# going quiet.
+
+on: pull_request
+
+permissions: {}
+
+jobs:
+  automerge:
+    # Both: `user.login` is who opened the pull request, `github.actor` who
+    # pushed last. A person's commit on a Dependabot branch is not Dependabot's
+    # update, and does not merge itself.
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Read the update
+        id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: Merge once build passes
+        # Named rather than "not major": an update fetch-metadata cannot place
+        # comes back empty, and that waits for a person too.
+        if: >-
+          steps.meta.outputs.update-type == 'version-update:semver-patch' ||
+          steps.meta.outputs.update-type == 'version-update:semver-minor'
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

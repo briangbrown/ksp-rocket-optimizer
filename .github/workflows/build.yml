@@ -184,8 +184,14 @@ jobs:
   #
   # `if: always()` for that reason too: a skipped or failed dependency must
   # still produce a `build` answer, never an absent one.
+  #
+  # `visual` is waited on too. It runs as its own job (the note above it says
+  # why), but until it was listed here a pull request could merge with a red
+  # Visual shard, or before the shards had finished: `build` reported as soon
+  # as the main suite was done. Auto-merge on Dependabot's pull requests reads
+  # nothing but the required check, so the screenshot suite has to be inside it.
   build:
-    needs: [changes, checks, test]
+    needs: [changes, checks, test, visual]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -196,12 +202,14 @@ jobs:
         run: |
           set -eu
           failed=
-          # `skipped` is a pass. A lessons-only pull request skips the suite by
-          # design, and `test` reports the whole matrix as skipped when it does.
+          # `skipped` is a pass. A lessons-only pull request skips the suites by
+          # design, and `test` and `visual` report the whole matrix as skipped
+          # when it does.
           for result in \
             "changes:${{ needs.changes.result }}" \
             "checks:${{ needs.checks.result }}" \
-            "test:${{ needs.test.result }}"; do
+            "test:${{ needs.test.result }}" \
+            "visual:${{ needs.visual.result }}"; do
             echo "${result%%:*}: ${result#*:}"
             case "${result#*:}" in
               success | skipped) ;;
