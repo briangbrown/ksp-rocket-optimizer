@@ -45,7 +45,10 @@ npm run format     # prettier; format:check verifies
 
 Node 24 or newer. **Run `npm run format:check && npm run lint && npm run
 typecheck && npm test && npm run build` before every commit** — that is what
-CI's `build` job runs, in that order; a second job runs `npm run test:visual`.
+CI's `build` job runs, in that order; a second job runs `npm run test:visual`,
+and the required `build` check waits for both. Dependabot's pull requests below
+a major version merge themselves once it passes
+(`.github/workflows/dependabot-automerge.yml`).
 
 `npm test` takes about two minutes in a container and several on CI. It is
 solving 81 rocket designs and mounting the app a few dozen times, not doing
